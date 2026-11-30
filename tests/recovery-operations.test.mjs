@@ -239,6 +239,21 @@ test("readiness is not granted by recording activation or a synthetic review", a
   assert.equal(state.gates.mfa, false);
 });
 
+test("invitation retry failure is tracked after archival, releases the lease and recovers", async t => {
+  const f=await fixture(t); let fail=true, attempts=0;
+  const s=createSecurityConsole({...f,demo:true,workspaceStorage:{},audit:async()=>{},retryInvitations:async()=>{attempts++;if(fail)throw Error('provider unavailable');}});
+  await assert.rejects(()=>s.maintenance('security-endpoint-check'),/provider unavailable/);
+  let state=await s.status();
+  assert.equal(state.maintenance.lastFailure.phase,'invitation_revocations');
+  assert.equal(state.maintenance.lastSuccess,null);
+  assert.ok(await f.db.one("SELECT id FROM security_events WHERE event='archive_verified'"));
+  assert.ok(await f.db.one("SELECT id FROM security_alerts WHERE code='maintenance_failed'"));
+  fail=false;assert.equal((await s.maintenance('security-endpoint-check')).ok,true);
+  assert.equal(attempts,2);
+  state=await s.status();assert.equal(state.maintenance.lastFailure,null);
+  assert.equal(state.maintenance.lastScheduledSuccess,null);
+});
+
 test("acknowledged high alerts still block readiness; resolving requires verification evidence and recurrence reopens", async (t) => {
   const f = await fixture(t),
     security = createSecurityConsole({

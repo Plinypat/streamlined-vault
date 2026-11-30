@@ -130,6 +130,7 @@ export function createSecurityConsole({
   workspaceStorage,
   audit,
   archive: providedArchive,
+  retryInvitations = async () => {},
 }) {
   const archive =
     providedArchive || createAuditArchive({ db, env, demo, data, log });
@@ -333,12 +334,6 @@ export function createSecurityConsole({
       }
       const verified = await archive.verifyLatest();
       await log.event("archive_verified", { actor });
-      await archive.save("maintenance_last_success", {
-        at: new Date().toISOString(),
-        durationMs: Date.now() - started,
-        synthetic: demo,
-        source: actor === "security-maintenance" ? "scheduled" : "manual",
-      });
       await check(
         "log_integrity",
         "",
@@ -352,6 +347,10 @@ export function createSecurityConsole({
           archive: verified,
         },
       );
+      phase = "invitation_revocations";
+      await retryInvitations();
+      const b = await backups.status();
+      if (b.restoreReviewDue) await log.alert("restore_review_due", "warning");
       if (actor === "security-maintenance") {
         phase = "monitor_delivery";
         await heartbeat(env.HEALTHCHECKS_MAINTENANCE_URL, "success");
@@ -371,8 +370,12 @@ export function createSecurityConsole({
         await log.alert("maintenance_recovered", "info");
       }
       await notifications.drain();
-      const b = await backups.status();
-      if (b.restoreReviewDue) await log.alert("restore_review_due", "warning");
+      await archive.save("maintenance_last_success", {
+        at: new Date().toISOString(),
+        durationMs: Date.now() - started,
+        synthetic: demo,
+        source: actor === "security-maintenance" ? "scheduled" : "manual",
+      });
       if (actor === "security-maintenance")
         await archive.save("maintenance_last_scheduled_success", {
           at: new Date().toISOString(), trigger: "vercel_cron",

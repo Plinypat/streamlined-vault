@@ -76,10 +76,14 @@ export function createMemberInvitations({db, clerk, env, origin, audit, demo = f
   }
   async function retryRevocations() {
     const rows = await db.q("SELECT id,email,provider_id FROM member_invitations WHERE status='revocation_pending' LIMIT 20");
+    let failed = false;
     for (const row of rows) {
-      if (!demo && row.provider_id) await clerk.revokeInvitation(row.provider_id);
-      await db.run("UPDATE member_invitations SET status='revoked' WHERE id=?",row.id);
+      try {
+        if (!demo && row.provider_id) await clerk.revokeInvitation(row.provider_id);
+        await db.run("UPDATE member_invitations SET status='revoked' WHERE id=?",row.id);
+      } catch { failed = true; }
     }
+    if (failed) throw fail('Invitation revocation retry failed', 503);
   }
   return {view,send,remove,retryRevocations};
 }

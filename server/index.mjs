@@ -406,16 +406,17 @@ const directTransfers = createDirectTransfers({
   partSize: PART,
   audit,
 });
+const memberInvitations = createMemberInvitations({db,clerk:clerkAuth,env,origin,audit,demo});
 const security = createSecurityConsole({
   db,
   env,
   demo,
   data,
   log: securityLog,
+  retryInvitations: memberInvitations.retryRevocations,
   workspaceStorage,
   audit,
 });
-const memberInvitations = createMemberInvitations({db,clerk:clerkAuth,env,origin,audit,demo});
 const uploaderRelease = createUploaderRelease({db,env,demo,audit});
 const rateLimiter = createRateLimiter();
 const server = http.createServer((req, res) =>
@@ -519,7 +520,6 @@ const server = http.createServer((req, res) =>
           const scheduled =
             req.headers["x-vercel-cron-schedule"] === "*/15 * * * *" &&
             String(req.headers["user-agent"] || "").startsWith("vercel-cron/");
-          await memberInvitations.retryRevocations();
           const result = await security.maintenance(
             scheduled ? "security-maintenance" : "security-endpoint-check",
           );

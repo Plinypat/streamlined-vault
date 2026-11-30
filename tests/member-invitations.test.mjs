@@ -58,3 +58,13 @@ test('provider revocation outage never preserves practice access',async t=>{
  assert.equal((await f.service.view('user@example.test')).status,'revocation_pending');
  failed=false;await f.service.retryRevocations();assert.equal((await f.service.view('user@example.test')).status,'revoked');
 });
+
+test('revocation retry processes other rows and preserves failed rows without provider details',async t=>{
+ const attempted=[];
+ const f=await fixture(t,{clerk:{revokeInvitation:async id=>{attempted.push(id);if(id==='bad')throw Error('private-provider-secret');}}});
+ for(const id of ['bad','good'])await f.db.run("INSERT INTO member_invitations(id,email,tenant,actor,status,kind,created,provider_id) VALUES(?,?,'practice','operator','revocation_pending','enrollment',?,?)",id,id+'@example.test',new Date().toISOString(),id);
+ await assert.rejects(()=>f.service.retryRevocations(),e=>e.status===503 && !e.message.includes('private-provider-secret'));
+ assert.deepEqual(attempted,['bad','good']);
+ assert.equal((await f.db.one("SELECT status FROM member_invitations WHERE id='bad'")).status,'revocation_pending');
+ assert.equal((await f.db.one("SELECT status FROM member_invitations WHERE id='good'")).status,'revoked');
+});
