@@ -1621,7 +1621,6 @@ const timer = setInterval(() => {
   run("DELETE FROM sessions WHERE expires<?", Date.now()).catch(() =>
     console.error(JSON.stringify({ event: "session_cleanup_failed" })),
   );
-  for (const [key, l] of limits) if (l.until < Date.now()) limits.delete(key);
 }, 30000);
 timer.unref();
 server.requestTimeout = 15 * 60 * 1000;
