@@ -166,6 +166,24 @@ export async function createMspConsole({
       new Date().toISOString(),
     );
   }
+  async function saveQuota(tenant, bytes, actor) {
+    need(Number.isSafeInteger(bytes) && bytes > 0 && bytes <= 10 ** 15,
+      400, "Storage allowance must be a positive whole byte count, at most 1,000 TB");
+    return db.transaction(async () => {
+      // Share the upload-reservation lock so a reduction cannot race a new upload.
+      await db.lock("tenant:" + tenant);
+      const t = await db.one("SELECT quota FROM tenants WHERE id=?", tenant);
+      need(t, 404, "Workspace not found");
+      const files = await db.one("SELECT COALESCE(SUM(size),0) AS used FROM files WHERE tenant=? AND status IN ('ready','trash','uploading','finishing','canceling')", tenant);
+      need(bytes >= Number(files.used), 409,
+        "Storage allowance cannot be below current usage, including trash and unfinished uploads");
+      if (bytes !== t.quota) {
+        await db.run("UPDATE tenants SET quota=? WHERE id=?", bytes, tenant);
+        await audit(tenant, actor, "Workspace storage allowance changed", `${t.quota}:${bytes}`);
+      }
+      return { storageLimitBytes: bytes, used: Number(files.used) };
+    });
+  }
   async function reserveDownload(tenant, bytes) {
     const id = randomUUID(),
       now = new Date().toISOString();
@@ -408,6 +426,7 @@ export async function createMspConsole({
     policy,
     plan,
     savePlan,
+    saveQuota,
     overview,
     inventoryStatus,
     refreshInventory,

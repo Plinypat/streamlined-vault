@@ -195,6 +195,31 @@ test("MSP provisioning does not grant other practices access", async () => {
   const me = await request("/api/me", "GET", undefined, client);
   assert.ok(!me.value.tenants.some((x) => x.id === t));
 });
+test("only MSP can change capacity; saved limits enforce uploads without changing download plans", async () => {
+  const created=await request('/api/tenants','POST',{name:'Capacity regression'},admin);
+  assert.equal(created.status,201);
+  const base='/api/tenants/'+created.value.id;
+  await request(base+'/members','POST',{email:'client@example.test',role:'admin'},admin);
+  assert.equal((await request(base+'/quota','PATCH',{storageLimitBytes:6e12},client)).status,403);
+  assert.equal((await request(base+'/quota','PATCH',{storageLimitBytes:6e12},admin,{'X-CSRF-Token':'wrong'})).status,403);
+  assert.equal((await request(base+'/quota','PATCH',{storageLimitBytes:'6'},admin)).status,400);
+  const policy={published:true,downloadLimitBytes:2e12,downloadMode:'block'};
+  assert.equal((await request(base+'/plan','PATCH',policy,admin)).status,200);
+  assert.equal((await request(base+'/quota','PATCH',{storageLimitBytes:6e12},admin)).status,200);
+  const plan=(await request(base+'/plan','GET',undefined,client)).value;
+  assert.equal(plan.storageLimitBytes,6e12);
+  assert.equal(plan.policy.downloadLimitBytes,2e12);
+  assert.equal((await request('/api/me','GET',undefined,client)).value.tenants.find(t=>t.id===created.value.id).quota,6e12);
+  await request(base+'/quota','PATCH',{storageLimitBytes:20},admin);
+  assert.equal((await request(base+'/uploads','POST',{name:'Synthetic.bin',folder:'Test',size:30},client)).status,409);
+  await request(base+'/quota','PATCH',{storageLimitBytes:100},admin);
+  const upload=await request(base+'/uploads','POST',{name:'Synthetic.bin',folder:'Test',size:30},client);
+  assert.equal(upload.status,201);
+  assert.equal((await request(base+'/quota','PATCH',{storageLimitBytes:29},admin)).status,409);
+  assert.equal((await request(base+'/plan','GET',undefined,client)).value.storageLimitBytes,100);
+  await request(base+'/uploads/'+upload.value.id,'DELETE',{},admin);
+});
+
 test("multipart upload checks integrity and size, preserves bytes and supports trash restore", async () => {
   const base = "/api/tenants/northside";
   const bytes = Buffer.from("Synthetic imaging bytes. No patient data.");

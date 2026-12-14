@@ -874,6 +874,11 @@ const server = http.createServer((req, res) =>
             tail = route[2];
           const t = await tenantAccess(user, tenant);
           context.tenant = tenant;
+          if (tail === "/quota" && method === "PATCH") {
+            need(user.msp, 403, "Only MSP administrators can change storage capacity");
+            const b = await body(req);
+            return send(res, 200, await mspConsole.saveQuota(tenant, b.storageLimitBytes, user.email));
+          }
           if (tail === "/plan" && method === "GET")
             return send(res, 200, {
               ...(await mspConsole.plan(tenant)),
@@ -1192,7 +1197,7 @@ const server = http.createServer((req, res) =>
                 "Storage assignment changed; retry upload",
               );
               need(
-                (await usage(tenant)) + b.size <= t.quota,
+                (await usage(tenant)) + b.size <= access.quota,
                 409,
                 "Workspace storage allowance exceeded",
               );

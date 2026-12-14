@@ -255,6 +255,14 @@ export async function request(path, method = "GET", b = {}) {
     (!user?.msp || workspace.owner_email !== user.email)
   )
     throw Error("Access denied");
+  if (suffix === "/quota" && method === "PATCH") {
+    if (!user?.msp || !workspace) throw Error("Access denied");
+    if (!Number.isSafeInteger(b.storageLimitBytes) || b.storageLimitBytes <= 0 || b.storageLimitBytes > 1e15) throw Error("Enter a valid storage capacity");
+    if (b.storageLimitBytes < used(t)) throw Error("Storage allowance cannot be below current usage");
+    workspace.quota = b.storageLimitBytes;
+    event(t, "Workspace storage allowance changed");
+    return {storageLimitBytes: workspace.quota, used: used(t)};
+  }
   if (suffix === "/plan") {
     if (method === "PATCH") {
       if (!user.msp || workspace.kind === "internal")
@@ -378,7 +386,7 @@ export async function request(path, method = "GET", b = {}) {
     return { ok: true };
   }
   if (suffix === "/uploads") {
-    if (used(t) + b.size > 4e12) throw Error("Storage allowance exceeded");
+    if (used(t) + b.size > workspace.quota) throw Error("Storage allowance exceeded");
     if (b.size > 100 * 1024 * 1024)
       throw Error("Browser preview is limited to 100 MB per synthetic file");
     const f = {
