@@ -3,8 +3,24 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from pilot_installer import validate_source,verify_runtime,install
+from pilot_installer import validate_source,verify_runtime,install,system_tool
 class InstallerSafety(unittest.TestCase):
+    def test_supported_tools_resolve_without_recursion_or_path_lookup(self):
+        calls=[]
+        def system_directory(buffer,size):
+            calls.append(size);buffer.value=r'C:\Windows\System32';return len(buffer.value)
+        windows=SimpleNamespace(kernel32=SimpleNamespace(GetSystemDirectoryW=system_directory))
+        with patch('pilot_installer.ctypes.windll',windows,create=True):
+            for name in ['icacls.exe','schtasks.exe']:
+                self.assertEqual(system_tool(name),str(Path(r'C:\Windows\System32')/name))
+            self.assertEqual(len(calls),2)
+            for name in ['cmd.exe','../icacls.exe',r'C:\other\schtasks.exe']:
+                with self.assertRaises(ValueError):system_tool(name)
+            self.assertEqual(len(calls),2)
+    def test_failed_system_folder_lookup_stops_installation(self):
+        windows=SimpleNamespace(kernel32=SimpleNamespace(GetSystemDirectoryW=lambda buffer,size:0))
+        with patch('pilot_installer.ctypes.windll',windows,create=True):
+            with self.assertRaises(ValueError):system_tool('schtasks.exe')
     def test_rejects_nonempty_and_relative_sources(self):
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d);self.assertEqual(validate_source(d),folder.resolve())

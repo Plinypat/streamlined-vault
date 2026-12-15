@@ -20,7 +20,7 @@ def known_folder(folder_id):
     return Path(value.value)
 
 def system_tool(name):
-    if name not in [system_tool('icacls.exe'),'schtasks.exe']:raise ValueError('Unsupported system tool.')
+    if name not in ['icacls.exe','schtasks.exe']:raise ValueError('Unsupported system tool.')
     value=ctypes.create_unicode_buffer(260)
     if not ctypes.windll.kernel32.GetSystemDirectoryW(value,len(value)):raise ValueError('Windows system folder lookup failed.')
     return str(Path(value.value)/name)
