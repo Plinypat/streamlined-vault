@@ -21,6 +21,9 @@ if((Get-FileHash -LiteralPath $runtime -Algorithm SHA256).Hash.ToLowerInvariant(
 Copy-Item -LiteralPath $runtime -Destination (Join-Path $stage 'python-runtime.zip')
 Copy-Item -LiteralPath (Join-Path $root 'agent/vault_agent.py'),(Join-Path $root 'agent/schedule.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'tools/vault-uploader.py') -Destination (Join-Path $stage 'vault_transfer.py')
+Copy-Item -LiteralPath (Join-Path $root 'tools/Repair-UploaderEnrollment.ps1') -Destination $stage
+& $python -c "import sys;sys.path.insert(0,sys.argv[1]);from pilot_installer import verify_repair;verify_repair(sys.argv[2])" (Join-Path $root 'agent') $stage
+if($LASTEXITCODE -ne 0){throw 'Bundled recovery verification failed'}
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 & $python -m PyInstaller --noconfirm --onedir --windowed --uac-admin --name Streamlined-Vault-Pilot-Setup --distpath $OutputDirectory --workpath (Join-Path $root 'data/installer-work') --specpath (Join-Path $root 'data') --add-data ($stage+';payload') (Join-Path $root 'agent/pilot_installer.py')
 if($LASTEXITCODE -ne 0){throw 'Pilot executable build failed'}

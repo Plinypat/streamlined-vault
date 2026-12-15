@@ -17,7 +17,17 @@ Clerk test identity: patrickdenatale@gmail.com. Use this dedicated identity for 
 The Windows pilot has to be observed on the actual practice computer. It cannot be marked complete by running installer unit tests on the development machine.
 
 The portal also offers Download current installer without creating another device. Releases are centrally published; a release update changes the next download, not software already installed on a practice computer. Automatic in-place updates and signing are not part of this pilot.
-# Recovering a revoked or interrupted local enrollment
+# Replacing or removing a local uploader (v0.3.3 and later)
+
+Download and extract the current installer into a new folder and run setup as Administrator. It provides Install new, Replace / re-enroll and Remove local uploader modes. There is one active uploader per computer; this does not add simultaneous uploader instances.
+
+To change workspace or recover a partial setup: revoke the previous device in the portal, choose Replace / re-enroll, check the revocation confirmation, select an empty non-patient test folder (or the previous folder containing only unchanged, checksum-verified synthetic pilot files), and paste a fresh code from the correct workspace. The installer archives the old installation and checkpoints, creates a fresh enrollment, and starts the new task. Unknown or changed source files are never deleted to make installation proceed. A valid new code is still required after recovery; generate another if it expires or was consumed by an interrupted enrollment.
+
+To remove the active local uploader: revoke its portal device, choose Remove local uploader and confirm. This stops/removes the matching local task and archives program/credential/state folders without requesting a code or deleting source/cloud files. Install new can then create a new uploader with an empty pilot folder. Protected retired folders remain for operator review; the installer does not automatically delete them.
+
+The installer verifies its bundled recovery helper before executing it. Windows administrator approval is still required, but the operator no longer needs to launch a separate script. Do not bypass a recovery safety error concerning a linked folder, unfamiliar scheduled task or still-running process.
+
+## Older packages: operator recovery
 
 Revoking a portal device blocks its credentials but does not uninstall its local program or task. The normal installer intentionally refuses existing application folders; the selected source folder is a separate location.
 
