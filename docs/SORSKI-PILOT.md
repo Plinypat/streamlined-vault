@@ -17,3 +17,10 @@ Clerk test identity: patrickdenatale@gmail.com. Use this dedicated identity for 
 The Windows pilot has to be observed on the actual practice computer. It cannot be marked complete by running installer unit tests on the development machine.
 
 The portal also offers Download current installer without creating another device. Releases are centrally published; a release update changes the next download, not software already installed on a practice computer. Automatic in-place updates and signing are not part of this pilot.
+# Recovering a revoked or interrupted local enrollment
+
+Revoking a portal device blocks its credentials but does not uninstall its local program or task. The normal installer intentionally refuses existing application folders; the selected source folder is a separate location.
+
+For the same computer, after the previous device has been revoked, run `tools/Repair-UploaderEnrollment.ps1` in 64-bit PowerShell as Administrator. Without `-Apply` it performs validation and describes the operation. With `-Apply -PreviousDeviceRevoked`, it validates the exact application paths, rejects linked folders/files and unrelated scheduled tasks, exports the matching task into protected state, disables/stops it, verifies the installed Python process has stopped, removes that task registration and renames application/state directories with a unique `.retired-` suffix. It does not delete source files, cloud files or retired state, and does not request an enrollment code. If validation or stopping fails, investigate the error instead of bypassing the guard.
+
+Then run the current installer with an empty non-patient test folder and a fresh enrollment code from the correct workspace. The new installation starts with fresh credentials and upload checkpoints; old workspace checkpoints remain only in the protected retired directory. Retired directories may contain sensitive configuration and credentials and must stay protected. This recovery is operator-led and does not establish successful upload, download or two-night pilot acceptance.
